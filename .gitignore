@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+eval/eval_report.json
+pilot_pack/
+awesome-design-md/
+1797841775583-dellivery_pack_v1.1.zip
