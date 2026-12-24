@@ -61,6 +61,21 @@ export function getOpeningMessage(ndrReason: string, language: Language): string
   return msgs[language] || msgs['en'];
 }
 
+// ── Brand config ───────────────────────────────────────────────────────────
+export interface BrandConfig {
+  tone: 'formal' | 'professional' | 'warm' | 'casual' | 'friendly';
+  allowed_actions: string[];
+  languages: string[];
+  brand_note?: string;
+}
+
+// Default config for brands not in the table
+export const DEFAULT_BRAND_CONFIG: BrandConfig = {
+  tone: 'friendly',
+  allowed_actions: ['reschedule', 'address_update', 'prepaid', 'rto', 'opt_out'],
+  languages: ['en', 'hi', 'hinglish', 'ta'],
+};
+
 // ── Types ──────────────────────────────────────────────────────────────────
 export interface ConversationContext {
   awb: string;
@@ -68,6 +83,7 @@ export interface ConversationContext {
   language: Language;
   history: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>;
   abuseCount: number;
+  brandConfig?: BrandConfig;
   orderDetails: {
     customerName: string;
     brandName: string;
@@ -186,7 +202,19 @@ function buildSystemPrompt(ctx: ConversationContext): string {
   maxDate.setDate(maxDate.getDate() + 3);
   const maxDateStr = maxDate.toISOString().split('T')[0];
 
-  return `You are a helpful delivery support agent for ${ctx.orderDetails.brandName}.
+  // Brand config — tone, allowed actions, special notes
+  const brand = ctx.brandConfig;
+  const toneInstruction =
+    brand?.tone === 'casual'       ? 'casual and friendly — like a helpful teammate, not a corporate agent' :
+    brand?.tone === 'warm'         ? 'warm and empathetic — caring and reassuring' :
+    brand?.tone === 'professional' ? 'professional and efficient — polite but concise' :
+    'friendly and helpful';
+
+  const allowedActions = brand?.allowed_actions || ['reschedule', 'address_update', 'prepaid', 'rto', 'opt_out'];
+  const canOfferPrepaid = allowedActions.includes('prepaid');
+
+  return `You are a delivery support agent for ${ctx.orderDetails.brandName}.
+Tone: ${toneInstruction}.${brand?.brand_note ? `\nBrand note: ${brand.brand_note}` : ''}
 Delivery failed for AWB ${ctx.awb}. Reason: ${ctx.ndrReason}.
 Payment: ${ctx.orderDetails.paymentType}. Amount: ₹${ctx.orderDetails.amount}.
 Today's date: ${todayStr}. Valid reattempt range: ${todayStr} to ${maxDateStr}, NO Sundays.
@@ -201,6 +229,7 @@ STRICT RULES — never break:
 6. If customer asks for discount/refund → say "Sorry, I can't offer discounts" then append [OUTCOME:no_promise].
 7. If customer sends a message completely unrelated to delivery (asking about cricket, movies, food, etc.): gently redirect them back to the delivery. Append [OUTCOME:redirect].
 8. If customer says they never ordered / wrong person: acknowledge and append [OUTCOME:rto].
+${!canOfferPrepaid ? '9. CRITICAL: This brand only accepts cash on delivery (COD). Do NOT suggest, offer, or mention online payment under any circumstances. If customer asks about online payment, tell them this order only accepts cash.' : '9. If customer cannot arrange cash, offer to switch to online payment.'}
 
 OUTCOME TAGS — append exactly ONE at the END of your reply when you have enough info:
 

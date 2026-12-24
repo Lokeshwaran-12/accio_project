@@ -58,6 +58,16 @@ CREATE TABLE IF NOT EXISTS timeline (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- ── Brand config (G2: per-brand tone, actions, languages) ───────────────────
+CREATE TABLE IF NOT EXISTS brand_configs (
+  brand_id        VARCHAR(100) PRIMARY KEY,
+  tone            VARCHAR(50)  NOT NULL DEFAULT 'friendly',
+  allowed_actions TEXT[]       NOT NULL DEFAULT ARRAY['reschedule','address_update','prepaid','rto','opt_out'],
+  languages       TEXT[]       NOT NULL DEFAULT ARRAY['en','hi','hinglish','ta'],
+  brand_note      TEXT,
+  created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
 -- ── Idempotency keys (prevent double TMS writes) ──────────────────────────────
 CREATE TABLE IF NOT EXISTS idempotency_keys (
   key             VARCHAR(200) PRIMARY KEY,

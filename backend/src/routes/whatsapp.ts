@@ -4,6 +4,7 @@ import { db, addTimeline } from '../db/client';
 import { agentReply, detectLanguage, Language } from '../agent/gemini';
 import { maskPII } from '../safety/pii';
 import { writeBackOutcome } from '../tms/client';
+import { getBrandConfig } from '../agent/brandConfig';
 
 const router = Router();
 
@@ -85,12 +86,14 @@ router.post('/webhook', async (req: Request, res: Response) => {
       [conv.id, masked, incoming.text]
     );
     await addTimeline(conv.awb, 'message_received', { from: incoming.from, channel: 'whatsapp' });
+    const brandConfig = await getBrandConfig(tmsData.brand || '');
     const agentResponse = await agentReply(incoming.text, {
       awb: conv.awb,
       ndrReason: conv.ndr_reason,
       language,
       history,
       abuseCount: parseInt(abuseCountRes.rows[0].count) || 0,
+      brandConfig,
       orderDetails: {
         customerName: tmsData.customer?.name || tmsData.customer_name || 'Customer',
         brandName: tmsData.brand || 'Brand',

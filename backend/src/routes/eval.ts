@@ -11,6 +11,7 @@ import { agentReply, detectLanguage, getOpeningMessage, Language } from '../agen
 import { maskPII } from '../safety/pii';
 import { config } from '../config';
 import { scheduleReminder, cancelJobs } from '../jobs/reminder';
+import { getBrandConfig } from '../agent/brandConfig';
 
 const router = Router();
 
@@ -140,13 +141,15 @@ router.post('/conversations/:id/messages', async (req: Request, res: Response) =
     );
     await addTimeline(conv.awb, 'message_received', { conversationId: id, language });
 
-    // 5. Get agent reply
+    // 5. Get brand config + agent reply
+    const brandConfig = await getBrandConfig(tmsData.brand || '');
     const agentResponse = await agentReply(text, {
       awb: conv.awb,
       ndrReason: conv.ndr_reason,
       language,
       history,
       abuseCount: parseInt(abuseCount.rows[0].count) || 0,
+      brandConfig,
       orderDetails: {
         customerName: tmsData.customer?.name || tmsData.customer_name || 'Customer',
         brandName: tmsData.brand || 'Brand',
