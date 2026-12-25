@@ -36,6 +36,16 @@ Ops team sees everything live on dashboard
 
 The dashboard shows all conversations in real time. Click any row to open the full chat. The rescue bar at the top shows today's shift health at a glance. Agents can take over any conversation with one click.
 
+The **"Test a conversation"** panel (bottom-left, highlighted in orange) lets you test the AI agent live without any API calls — enter an AWB and TMS key, then chat as the customer.
+
+**Quick test values:**
+```
+AWB:     DLV55A3100001
+TMS Key: tms_90917a07ca08634cdec39c6c68b1b9e6df30
+```
+
+Try sending: `yes tomorrow morning` · `kal subah deliver karo` · `நாளை காலையில்` · `STOP`
+
 ---
 
 ## Results

@@ -75,8 +75,25 @@ export function TestPanel() {
   };
 
   return (
-    <div style={{ padding: '12px 14px', borderTop: '1px solid var(--border)', marginTop: 'auto' }}>
-      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 10, letterSpacing: 0.4 }}>
+    <div style={{
+      padding: '12px 14px',
+      marginTop: 'auto',
+      border: '1.5px solid var(--accent)',
+      borderRadius: 'var(--radius)',
+      margin: '12px 8px 10px',
+      background: 'var(--accent-soft)',
+      boxShadow: '0 0 0 3px rgba(255,69,0,0.08)',
+      position: 'relative',
+    }}>
+      {/* Pulse dot */}
+      <span style={{
+        position: 'absolute', top: -5, right: -5,
+        width: 10, height: 10, borderRadius: '50%',
+        background: 'var(--accent)',
+        boxShadow: '0 0 0 3px rgba(255,69,0,0.2)',
+        display: 'block',
+      }} />
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', marginBottom: 10, letterSpacing: 0.2 }}>
         Test a conversation
       </div>
 
