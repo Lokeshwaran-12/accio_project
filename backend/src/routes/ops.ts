@@ -93,17 +93,27 @@ router.post('/conversations/:id/takeover', async (req: Request, res: Response) =
 router.get('/metrics', async (_req: Request, res: Response) => {
   const result = await db.query(`
     SELECT
+      -- All-time totals
+      COUNT(*) AS total,
       COUNT(*) FILTER (WHERE status != 'initiated') AS contacted,
       COUNT(*) FILTER (WHERE outcome IS NOT NULL) AS resolved,
       COUNT(*) FILTER (WHERE outcome IN ('reattempt', 'address_updated', 'prepaid')) AS rescued,
-      COUNT(*) AS total,
       AVG(EXTRACT(EPOCH FROM (updated_at - created_at))/60)
-        FILTER (WHERE outcome IS NOT NULL) AS avg_resolution_minutes
+        FILTER (WHERE outcome IS NOT NULL) AS avg_resolution_minutes,
+
+      -- Today only (IST = UTC+5:30)
+      COUNT(*) FILTER (WHERE created_at >= NOW() AT TIME ZONE 'Asia/Kolkata' - INTERVAL '1 day') AS today_total,
+      COUNT(*) FILTER (
+        WHERE created_at >= NOW() AT TIME ZONE 'Asia/Kolkata' - INTERVAL '1 day'
+        AND outcome IN ('reattempt', 'address_updated', 'prepaid')
+      ) AS today_rescued
     FROM conversations
   `);
 
   const row = result.rows[0];
   const total = parseInt(row.total) || 1;
+  const todayTotal = parseInt(row.today_total) || 0;
+  const todayRescued = parseInt(row.today_rescued) || 0;
 
   res.json({
     total,
@@ -114,6 +124,10 @@ router.get('/metrics', async (_req: Request, res: Response) => {
     rescued: parseInt(row.rescued),
     rescued_pct: Math.round((parseInt(row.rescued) / total) * 100),
     avg_resolution_minutes: Math.round(parseFloat(row.avg_resolution_minutes) || 0),
+    // Today's rescue rate (what the UI shows as "rescued today")
+    today_total: todayTotal,
+    today_rescued: todayRescued,
+    today_rescued_pct: todayTotal > 0 ? Math.round((todayRescued / todayTotal) * 100) : 0,
   });
 });
 

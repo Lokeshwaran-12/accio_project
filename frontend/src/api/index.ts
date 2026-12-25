@@ -47,6 +47,9 @@ export interface Metrics {
   rescued: number;
   rescued_pct: number;
   avg_resolution_minutes: number;
+  today_total: number;
+  today_rescued: number;
+  today_rescued_pct: number;
 }
 
 async function get<T>(path: string): Promise<T> {

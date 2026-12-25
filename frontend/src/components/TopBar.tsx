@@ -3,12 +3,17 @@ import { Metrics } from '../api';
 interface Props { metrics: Metrics | null; }
 
 export function TopBar({ metrics }: Props) {
-  const rescued  = metrics?.rescued_pct  ?? 0;
-  const total    = metrics?.total        ?? 0;
-  const rescued_n = metrics?.rescued     ?? 0;
-  const resolved = metrics?.resolved     ?? 0;
-  const avgMin   = metrics?.avg_resolution_minutes ?? 0;
-  const rto = total - rescued_n - resolved;
+  const total      = metrics?.total        ?? 0;
+  const rescued_n  = metrics?.rescued      ?? 0;
+  const resolved   = metrics?.resolved     ?? 0;
+  const avgMin     = metrics?.avg_resolution_minutes ?? 0;
+  const rto        = Math.max(0, total - rescued_n - resolved);
+
+  // Use today's rescue % for the hero bar; fall back to all-time if no today data
+  const todayPct   = metrics?.today_rescued_pct ?? metrics?.rescued_pct ?? 0;
+  const todayCount = metrics?.today_rescued ?? 0;
+  const todayTotal = metrics?.today_total ?? 0;
+  const hasToday   = todayTotal > 0;
 
   return (
     <header className="topbar">
@@ -17,17 +22,19 @@ export function TopBar({ metrics }: Props) {
       </div>
 
       <div className="rescue-hero">
-        <span className="rescue-pct">{rescued}%</span>
-        <span className="rescue-sub">rescued today</span>
+        <span className="rescue-pct">{todayPct}%</span>
+        <span className="rescue-sub">
+          {hasToday ? `rescued today (${todayCount}/${todayTotal})` : 'rescued all-time'}
+        </span>
       </div>
 
       <div className="rescue-track-wrap">
         <div className="rescue-track">
           <div
             className="rescue-fill"
-            style={{ width: `${rescued}%` }}
+            style={{ width: `${todayPct}%` }}
             role="progressbar"
-            aria-valuenow={rescued}
+            aria-valuenow={todayPct}
             aria-valuemin={0}
             aria-valuemax={100}
           />
