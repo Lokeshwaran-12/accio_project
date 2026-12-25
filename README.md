@@ -67,6 +67,10 @@ The dashboard shows all conversations in real time. Click any row to open the fu
 
 ## Architecture
 
+![Architecture](docs/assets/architecture.svg)
+
+> Full diagram with data model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
 ```
 ┌─────────────────────────────────────────────────────┐
 │  TMS Sandbox (polling every 60s, paginated)         │
