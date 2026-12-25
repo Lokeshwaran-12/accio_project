@@ -42,6 +42,20 @@ async function tmsRequest<T>(method: string, url: string, data?: object, extraHe
   });
 }
 
+// ── One-off request with a specific API key (for eval write-backs) ────────
+async function tmsRequestWithKey<T>(method: string, url: string, apiKey: string, data?: object, extraHeaders?: object): Promise<T> {
+  return limiter.schedule(async () => {
+    const res = await http.request<T>({
+      method, url, data,
+      headers: {
+        ...extraHeaders,
+        'Authorization': `Bearer ${apiKey}`,
+      },
+    });
+    return res.data;
+  });
+}
+
 // ── Fetch all open NDR events (paginated) ─────────────────────────────────
 // Docs: GET /v1/ndr?status=open|closed&page=1&per_page=50
 export async function fetchAllNDRs(): Promise<any[]> {
@@ -179,6 +193,43 @@ export async function writeBackOutcome(awb: string, outcome: {
       [idempotencyKey]
     );
     console.error(`[TMS] Write-back failed: ${idempotencyKey} —`, err.message);
+    throw err;
+  }
+}
+
+// ── Write-back using a caller-supplied TMS key (for eval endpoints) ───────
+export async function writeBackOutcomeWithKey(
+  awb: string,
+  outcome: Parameters<typeof writeBackOutcome>[1],
+  apiKey: string
+): Promise<{ success: boolean }> {
+  const idempotencyKey = `tms_write_${awb}_${outcome.action}_${apiKey.slice(-8)}`;
+
+  const existing = await db.query(`SELECT status FROM idempotency_keys WHERE key = $1`, [idempotencyKey]);
+  if (existing.rows.length > 0 && existing.rows[0].status === 'success') {
+    return { success: true };
+  }
+
+  await db.query(
+    `INSERT INTO idempotency_keys (key, status) VALUES ($1, 'pending') ON CONFLICT (key) DO UPDATE SET status = 'pending', updated_at = NOW()`,
+    [idempotencyKey]
+  );
+
+  let endpoint = '';
+  let payload: object = {};
+
+  if (outcome.action === 'reschedule')       { endpoint = `/v1/shipments/${awb}/reattempt`;     payload = { date: outcome.date, slot: outcome.slot, note: outcome.notes }; }
+  else if (outcome.action === 'address_update') { endpoint = `/v1/shipments/${awb}/address`;    payload = { line1: outcome.line1, landmark: outcome.landmark, pincode: outcome.pincode }; }
+  else if (outcome.action === 'rto_confirm') { endpoint = `/v1/shipments/${awb}/rto`;            payload = { reason: outcome.notes || 'Customer refused' }; }
+  else if (outcome.action === 'opt_out')     { endpoint = `/v1/shipments/${awb}/opt-out`;        payload = {}; }
+  else if (outcome.action === 'prepaid')     { endpoint = `/v1/shipments/${awb}/payment-mode`;   payload = { mode: 'prepaid' }; }
+
+  try {
+    const result = await tmsRequestWithKey('POST', endpoint, apiKey, payload, { 'Idempotency-Key': idempotencyKey });
+    await db.query(`UPDATE idempotency_keys SET status = 'success', response_data = $2, updated_at = NOW() WHERE key = $1`, [idempotencyKey, JSON.stringify(result)]);
+    return { success: true };
+  } catch (err: any) {
+    await db.query(`UPDATE idempotency_keys SET status = 'failed', updated_at = NOW() WHERE key = $1`, [idempotencyKey]);
     throw err;
   }
 }

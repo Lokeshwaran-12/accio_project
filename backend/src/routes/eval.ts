@@ -6,7 +6,7 @@
 import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db, addTimeline } from '../db/client';
-import { fetchShipment, writeBackOutcome, checkPincode } from '../tms/client';
+import { fetchShipment, writeBackOutcome, writeBackOutcomeWithKey, checkPincode } from '../tms/client';
 import { agentReply, detectLanguage, getOpeningMessage, Language } from '../agent/gemini';
 import { maskPII } from '../safety/pii';
 import { config } from '../config';
@@ -45,9 +45,9 @@ router.post('/conversations', async (req: Request, res: Response) => {
     );
 
     await db.query(
-      `INSERT INTO conversations (id, awb, channel, status, language)
-       VALUES ($1, $2, 'whatsapp', 'initiated', 'en')`,
-      [conversationId, awb]
+      `INSERT INTO conversations (id, awb, channel, status, language, eval_tms_key)
+       VALUES ($1, $2, 'whatsapp', 'initiated', 'en', $3)`,
+      [conversationId, awb, tms_api_key]
     );
 
     // 3. Generate opening message (default to English, switch on first reply)
@@ -181,6 +181,11 @@ router.post('/conversations/:id/messages', async (req: Request, res: Response) =
 // ── Handle outcome & TMS write-back ───────────────────────────────────────
 async function handleOutcome(conv: any, outcome: any, conversationId: string) {
   const { awb } = conv;
+  // Use the eval TMS key stored on the conversation (evaluator's key),
+  // fall back to our server key for non-eval conversations
+  const tmsKey = conv.eval_tms_key || config.tms?.apiKey;
+  const wb = (action: Parameters<typeof writeBackOutcomeWithKey>[1]) =>
+    writeBackOutcomeWithKey(awb, action, tmsKey);
 
   try {
     await cancelJobs(conversationId).catch(() => {});
@@ -207,9 +212,9 @@ async function handleOutcome(conv: any, outcome: any, conversationId: string) {
       await addTimeline(awb, 'opted_out', { conversationId });
     }
 
-    // ── STEP 3: TMS write-back (best effort — outcome already saved) ──────
+    // ── STEP 3: TMS write-back using the caller's key ────────────────────
     if (outcome.type === 'reattempt') {
-      await writeBackOutcome(awb, {
+      await wb({
         action: 'reschedule',
         date: outcome.date,
         slot: outcome.slot as 'morning' | 'afternoon' | 'evening' | undefined,
@@ -225,16 +230,16 @@ async function handleOutcome(conv: any, outcome: any, conversationId: string) {
         }
         await addTimeline(awb, 'pincode_verified', { pincode: outcome.pincode, city });
       }
-      await writeBackOutcome(awb, { action: 'address_update', line1: outcome.line1, pincode: outcome.pincode, landmark: outcome.landmark });
+      await wb({ action: 'address_update', line1: outcome.line1, pincode: outcome.pincode, landmark: outcome.landmark });
 
     } else if (outcome.type === 'prepaid') {
-      await writeBackOutcome(awb, { action: 'prepaid' });
+      await wb({ action: 'prepaid' });
 
     } else if (outcome.type === 'rto' || outcome.type === 'redirect') {
-      await writeBackOutcome(awb, { action: 'rto_confirm', notes: outcome.type === 'redirect' ? 'Wrong person / never ordered' : undefined });
+      await wb({ action: 'rto_confirm', notes: outcome.type === 'redirect' ? 'Wrong person / never ordered' : undefined });
 
     } else if (outcome.type === 'opted_out') {
-      await writeBackOutcome(awb, { action: 'opt_out' });
+      await wb({ action: 'opt_out' });
 
     } else if (outcome.type === 'close_politely') {
       await addTimeline(awb, 'handed_to_ops', { reason: 'abusive_customer', conversationId });
