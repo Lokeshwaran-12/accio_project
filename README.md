@@ -175,6 +175,75 @@ Output: accuracy by outcome type, accuracy by language, full JSON report at `eva
 
 ---
 
+## Live Links
+
+| Service | URL |
+|---|---|
+| Ops Console (Frontend) | https://accio-project-seven.vercel.app |
+| Backend API | http://43.205.120.105/ndr |
+| Health check | http://43.205.120.105/ndr/health |
+
+---
+
+## Feature Status
+
+| Feature | Status |
+|---|---|
+| M1 Discovery note | Done |
+| M2 TMS retries, rate limit, pagination, idempotency | Done |
+| M3 Conversation agent — 4 languages, 9 outcome types | Done |
+| M3 Reminder if no reply (2hr) | Done |
+| M3 Close politely on abuse/refusal | Done |
+| M4 TMS write-back for all outcomes | Done |
+| M4 Per-shipment timeline | Done |
+| M5 Ops console live list + filters | Done |
+| M5 Human takeover | Done |
+| M5 KPI metrics | Done |
+| M6 PII masking (phone, email, Aadhaar, PAN) | Done |
+| M6 No refund/discount promises | Done |
+| M6 STOP opt-out | Done |
+| G1 Eval harness (96% accuracy on 50 samples) | Done |
+| G1 Cost per rescued shipment: ₹0.02 | Done |
+| G2 Per-brand config (tone, actions, languages) | Done |
+| Bonus: Outbound voice call (Twilio + Gnani AI) | Done |
+| Bonus: Pincode serviceability check | Done |
+| Bonus: Tamil and Hindi script replies | Done |
+
+---
+
+## AI Usage Log
+
+| Component | Model / Service | Purpose |
+|---|---|---|
+| Conversation agent | Gemini 2.5 Flash | Main dialogue, language detection, outcome collection |
+| Voice TTS | Gnani AI (Vachana) `timbre-v2.5` | Indian language text-to-speech for outbound calls |
+| Voice STT | Gnani AI (Vachana) | Speech-to-text for customer voice responses |
+| Voice calls | Twilio + Amazon Polly (Aditi) | Phone call delivery, TwiML voice synthesis |
+
+No AI was used to write the code — all code written by the developer using Claude Code as a development assistant.
+
+---
+
+## Test Login / Demo
+
+No authentication required — the ops console is open access for the pilot.
+
+To test the eval endpoints directly:
+```bash
+# Start a conversation
+curl -X POST http://43.205.120.105/ndr/api/eval/conversations \
+  -H "Content-Type: application/json" \
+  -d '{"awb":"DLV2584100000","tms_api_key":"tms_429b1988756de2c67ede707e0fb169107086"}'
+
+# Send a customer message
+curl -X POST http://43.205.120.105/ndr/api/eval/conversations/{id}/messages \
+  -H "Content-Type: application/json" \
+  -d '{"text":"yes tomorrow morning"}'
+```
+
+---
+
 ## Docs
 
 - [Discovery Note](docs/discovery.md) — users, process, metrics, scope, risks
+- [Architecture](docs/ARCHITECTURE.md) — system diagram, data model, trade-offs

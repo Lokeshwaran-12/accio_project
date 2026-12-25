@@ -10,7 +10,7 @@ import path from 'path';
 import axios from 'axios';
 
 const BASE_URL = process.env.EVAL_BASE_URL || 'http://localhost:3000';
-const TMS_KEY  = process.env.TMS_API_KEY    || 'tms_429b1988756de2c67ede707e0fb169107086';
+const TMS_KEY  = process.env.TMS_API_KEY    || '';
 const LIMIT    = parseInt(process.argv.find(a => a.startsWith('--limit='))?.split('=')[1] || '300');
 const CONC     = parseInt(process.argv.find(a => a.startsWith('--concurrency='))?.split('=')[1] || '3');
 
