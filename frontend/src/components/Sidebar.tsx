@@ -1,4 +1,5 @@
 import { Conversation } from '../api';
+import { TestPanel } from './TestPanel';
 
 const FILTERS = [
   { key: 'all',            label: 'All' },
@@ -68,6 +69,8 @@ export function Sidebar({ active, conversations, onSelect }: Props) {
           </div>
         </div>
       )}
+
+      <TestPanel />
     </nav>
   );
 }
